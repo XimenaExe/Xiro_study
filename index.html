@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XIRO — Neural Collaborative Canvas</title>
+  <link rel="stylesheet" href="xiro.css">
+</head>
+<body>
+  <!-- INTRO NEÓN -->
+  <div id="intro">
+    <canvas id="introParticles"></canvas>
+    <div class="intro-content">
+      <div class="intro-x">X</div>
+      <div class="intro-texto">XIRO</div>
+      <div class="intro-sub">COLLABORATIVE STUDIO</div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE BIENVENIDA -->
+  <div class="lobby-overlay" id="lobbyOverlay">
+    <div class="lobby-card">
+      <div class="lobby-header">
+        <div class="lobby-orb">X</div>
+        <div class="lobby-brand">
+          <h1>XIRO <span>Studio</span></h1>
+          <p>Espacio colaborativo grupal en tiempo real</p>
+        </div>
+      </div>
+
+      <div class="lobby-field">
+        <label for="lobbyUserName">Tu nombre</label>
+        <input type="text" id="lobbyUserName" placeholder="Ej. Kimi" maxlength="20" autocomplete="off">
+      </div>
+
+      <div class="lobby-tabs">
+        <button type="button" class="lobby-tab activo" id="tabCrear" onclick="cambiarTabLobby('crear')">Nueva sala</button>
+        <button type="button" class="lobby-tab" id="tabUnirse" onclick="cambiarTabLobby('unirse')">Unirse con código</button>
+      </div>
+
+      <div id="panelCrearSala" class="lobby-panel">
+        <div class="generated-code-box">
+          <span class="code-label">Código de invitación</span>
+          <div class="code-value-row">
+            <strong id="generatedRoomCode">XIRO-7A9B</strong>
+            <button type="button" onclick="regenerarCodigoSala()" title="Generar otro código">↻</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="panelUnirseSala" class="lobby-panel" style="display: none;">
+        <div class="lobby-field">
+          <label for="joinRoomInput">Código de la sala</label>
+          <input type="text" id="joinRoomInput" placeholder="XIRO-XXXX" maxlength="12" style="text-transform: uppercase;" autocomplete="off">
+        </div>
+      </div>
+
+      <button type="button" class="lobby-enter-btn" onclick="entrarASalaXiro()">
+        Entrar al estudio <span>→</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST DE NOTIFICACIÓN -->
+  <div class="welcome-toast" id="welcomeToast" style="display: none;">
+    <span class="toast-dot"></span>
+    <span class="toast-msg" id="welcomeToastMsg">Hola</span>
+  </div>
+
+  <!-- BARRA SUPERIOR ESTUDIO -->
+  <header class="topbar" id="topbar">
+    <div class="brand-box">
+      <div class="logo-badge">X</div>
+      <div class="brand-meta">
+        <div class="logo">XIRO <span>STUDIO</span></div>
+        <span class="room-tag" id="hudRoomCode">SALA: XIRO-7A9B</span>
+      </div>
+    </div>
+
+    <!-- Buscador / Pegar Link -->
+    <div class="xiro-command-bar">
+      <svg class="svg-icon muted" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <input type="text" id="xiroCommandInput" placeholder="Pega un link (Sketchfab, Atlas, YouTube)..." autocomplete="off">
+      <button class="cmd-run-btn" onclick="abrirLinkEnMiniVentana()">Abrir</button>
+      <div class="v-sep"></div>
+      <button class="preset-chip" onclick="abrirPreset('corazon')" title="Corazón 3D">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+        <span>Corazón</span>
+      </button>
+      <button class="preset-chip" onclick="abrirPreset('atlas')" title="Atlas Anatómico">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        <span>Atlas</span>
+      </button>
+    </div>
+
+    <!-- Participantes + Invitar + Voz -->
+    <div class="participantes" id="participantesBar">
+      <button class="mic-btn" id="btnMic" onclick="toggleMicrofono()" title="Activar / Silenciar Micrófono">
+        <span id="micIcon">
+          <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        </span>
+        <div class="voice-bars" id="voiceBars">
+          <span></span><span></span><span></span>
+        </div>
+      </button>
+
+      <span id="hudUserName" style="display:none;">Invitado</span>
+
+      <div class="avatars-stack">
+        <div class="avatar hablando" id="avatarLocal" title="Tú">YO</div>
+        <div id="remoteAvatarsContainer" class="remote-avatars"></div>
+      </div>
+
+      <button class="invite-btn" onclick="copiarCodigoSala()" title="Copiar código de invitación">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+        <span>Invitar</span>
+      </button>
+    </div>
+  </header>
+
+  <div id="remoteAudiosContainer" style="display: none;"></div>
+
+  <!-- MINI-VENTANA FLOTANTE (PiP) -->
+  <div class="pip-window" id="pipWindow" style="display: none;">
+    <div class="pip-header" id="pipDragHeader" title="Arrastra para mover">
+      <div class="pip-title-box">
+        <span class="pip-dot"></span>
+        <span id="pipTitle">Vista Externa</span>
+      </div>
+      <div class="pip-controls">
+        <button onclick="cambiarTamanoPip('chico')" title="Chico">S</button>
+        <button onclick="cambiarTamanoPip('mediano')" title="Mediano">M</button>
+        <button onclick="cambiarTamanoPip('grande')" title="Grande">L</button>
+        <button onclick="abrirEnPestanaNueva()" title="Abrir fuera">↗</button>
+        <button class="pip-close" onclick="cerrarPip()" title="Cerrar">✕</button>
+      </div>
+    </div>
+    <div class="pip-body">
+      <iframe id="pipIframe" src="" frameborder="0" allowfullscreen allow="autoplay; fullscreen; xr-spatial-tracking"></iframe>
+    </div>
+  </div>
+
+  <!-- ESTADO VACÍO DEL LIENZO -->
+  <div class="empty-canvas-hint" id="emptyCanvasHint">
+    <p>Pega un link arriba, elige un modelo 3D o empieza a dibujar</p>
+    <span>Atajos: V Mover · D Pluma · H Resaltar · T Texto · E Borrar</span>
+  </div>
+
+  <!-- LIENZO PRINCIPAL -->
+  <canvas id="pizarra"></canvas>
+  <canvas id="laserCanvas"></canvas>
+  <!-- BARRA LATERAL IZQUIERDA ESTILO FIGMA / MIRO -->
+  <aside class="left-dock" id="leftDock">
+    <button class="tool-btn" id="mode-move" onclick="seleccionarHerramienta('move')" title="Mover (V)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg>
+      <span class="tool-tip">Mover</span>
+    </button>
+
+    <button class="tool-btn activo" id="mode-draw" onclick="seleccionarHerramienta('draw', true)" title="Pluma (D)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      <span class="tool-tip">Pluma</span>
+    </button>
+
+    <button class="tool-btn" id="mode-highlighter" onclick="seleccionarHerramienta('highlighter', true)" title="Resaltar (H)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+      <span class="tool-tip">Resaltar</span>
+    </button>
+    <!-- LÁSER -->
+    <button class="tool-btn" id="mode-laser" onclick="seleccionarHerramienta('laser')" title="Puntero Láser (L)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="m4.93 4.93 2.83 2.83"/><path d="m16.24 16.24 2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="m4.93 19.07 2.83-2.83"/><path d="m16.24 7.76 2.83-2.83"/></svg>
+      <span class="tool-tip">Láser (L)</span>
+    </button>
+
+    <button class="tool-btn" id="mode-text" onclick="seleccionarHerramienta('text')" title="Texto o Ecuación (T)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></svg>
+      <span class="tool-tip">Texto</span>
+    </button>
+
+    <button class="tool-btn" id="mode-erase" onclick="seleccionarHerramienta('erase')" title="Borrador (E)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+      <span class="tool-tip">Borrar</span>
+    </button>
+    <button class="tool-btn" id="btnAddImage" onclick="document.getElementById('imageLoader').click()" title="Insertar imagen (o Ctrl+V)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+      <span class="tool-tip">Imagen</span>
+    </button>
+
+    <div class="h-sep"></div>
+
+    <!-- Indicador de color actual que abre/cierra el popover -->
+    <button class="tool-btn color-trigger" id="btnStyleTrigger" onclick="toggleStylePopover()" title="Color y grosor">
+      <span class="active-color-dot" id="activeColorDot"></span>
+    </button>
+
+    <div class="h-sep"></div>
+
+    <button class="tool-btn magic-on" id="btnAutoShape" onclick="toggleAutoShape()" title="Auto-Shape geométrico">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+      <span class="tool-tip">Auto-Shape</span>
+    </button>
+
+    <button class="tool-btn" onclick="abrirTutorManual()" title="Tutor Matemático IA">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>
+      <span class="tool-tip">Tutor IA</span>
+    </button>
+  </aside>
+
+  <!-- POPOVER FLOTANTE DE COLORES Y GROSOR -->
+  <div class="style-popover" id="stylePopover">
+    <div class="popover-section">
+      <span class="popover-label">Color</span>
+      <div class="colors-grid">
+        <button type="button" class="color-btn activo" style="background:#38BDF8;" onclick="elegirColorStudio('#38BDF8', this)"></button>
+        <button type="button" class="color-btn" style="background:#C084FC;" onclick="elegirColorStudio('#C084FC', this)"></button>
+        <button type="button" class="color-btn" style="background:#FACC15;" onclick="elegirColorStudio('#FACC15', this)"></button>
+        <button type="button" class="color-btn" style="background:#F472B6;" onclick="elegirColorStudio('#F472B6', this)"></button>
+        <button type="button" class="color-btn" style="background:#4ADE80;" onclick="elegirColorStudio('#4ADE80', this)"></button>
+        <button type="button" class="color-btn" style="background:#F8FAFC;" onclick="elegirColorStudio('#F8FAFC', this)"></button>
+      </div>
+    </div>
+    <div class="popover-section">
+      <span class="popover-label">Trazo</span>
+      <div class="stroke-row">
+        <button type="button" class="size-btn" id="size-2" onclick="cambiarGrosor(2, this)">S</button>
+        <button type="button" class="size-btn activo" id="size-3.5" onclick="cambiarGrosor(3.5, this)">M</button>
+        <button type="button" class="size-btn" id="size-7" onclick="cambiarGrosor(7, this)">L</button>
+        <button type="button" class="size-btn" id="btnDashed" onclick="togglePunteado()" title="Línea punteada">┄</button>
+      </div>
+    </div>
+  </div>
+
+
+<!-- BARRA INFERIOR MINIMALISTA -->
+  <div class="bottom-dock" id="pagesDock">
+    <button class="dock-icon-btn" onclick="deshacer()" title="Deshacer (Ctrl+Z)">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+    </button>
+
+    <div class="v-sep"></div>
+
+    <button class="dock-icon-btn" onclick="cambiarPagina(-1)" title="Hoja anterior">
+      <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <span class="page-indicator" id="pageIndicator">Hoja 1 / 1</span>
+    <button class="dock-icon-btn" onclick="cambiarPagina(1)" title="Hoja siguiente">
+      <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <button class="dock-text-btn" onclick="nuevaPagina()" title="Nueva hoja">+ Hoja</button>
+
+    <div class="v-sep"></div>
+
+    <div class="zoom-controls">
+      <button class="dock-icon-btn" onclick="zoomPaso(-0.15)" title="Alejar">−</button>
+      <button class="dock-text-btn" id="zoomIndicator" onclick="resetearCamara()" title="Volver a 100%">100%</button>
+      <button class="dock-icon-btn" onclick="zoomPaso(0.15)" title="Acercar">+</button>
+    </div>
+
+    <div class="v-sep"></div>
+
+    <!-- Un solo botón con menú claro -->
+    <div class="file-menu-wrap">
+      <button class="dock-text-btn" id="btnFileMenu" onclick="toggleFileMenu()" title="Guardar, abrir o exportar">
+        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span>Archivo</span>
+      </button>
+
+      <div class="file-menu-popover" id="fileMenuPopover">
+        <div class="file-menu-label">Pizarra y archivos</div>
+        <button type="button" onclick="document.getElementById('imageLoader').click(); toggleFileMenu(false);">
+          <svg class="svg-icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+          <span>Insertar imagen</span>
+          <kbd>Ctrl+V</kbd>
+        </button>
+        <div class="file-menu-divider"></div>
+        <button type="button" onclick="exportarPNG(); toggleFileMenu(false);">
+          <svg class="svg-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          <span>Exportar como PNG</span>
+        </button>
+        <button type="button" onclick="guardarProyectoArchivo(); toggleFileMenu(false);">
+          <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+          <span>Guardar sesión</span>
+          <kbd>Ctrl+S</kbd>
+        </button>
+        <button type="button" onclick="document.getElementById('fileLoader').click(); toggleFileMenu(false);">
+          <svg class="svg-icon" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>Abrir sesión (.json)</span>
+        </button>
+      </div>
+    </div>
+
+    <button class="dock-icon-btn danger" onclick="limpiarPizarra()" title="Limpiar hoja actual">
+      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+    </button>
+
+    <input type="file" id="fileLoader" accept=".json" style="display:none" onchange="cargarProyectoArchivo(event)">
+    <input type="file" id="imageLoader" accept="image/*" style="display:none" onchange="insertarImagenPizarra(event)">
+  </div>
+
+  <!-- INPUT FLOTANTE TEXTO / ECUACIÓN -->
+  <div class="floating-input-box" id="floatingInputBox" style="display: none;">
+    <input type="text" id="smartTextInput" placeholder="Escribe texto o ecuación (ej. 2x + 6 = 14)..." autocomplete="off">
+    <span class="input-hint">Enter para estampar · Esc para cancelar</span>
+  </div>
+
+  <!-- TARJETA TUTOR MATEMÁTICO -->
+  <div class="math-tutor-card" id="mathTutorCard" style="display: none;">
+    <div class="tutor-header">
+      <span>XIRO Math Tutor</span>
+      <button class="close-tutor" onclick="cerrarTutor()">✕</button>
+    </div>
+    <div class="tutor-quiz-box" style="margin-bottom: 8px;">
+      <input type="text" id="tutorDirectInput" placeholder="Ej. 3x - 9 = 12" autocomplete="off">
+      <button class="tutor-btn primary" onclick="resolverDesdeTutor()">Calcular</button>
+    </div>
+    <div class="tutor-equation" id="tutorEquationPreview">2x + 6 = 14</div>
+    <p class="tutor-prompt" id="tutorPrompt">Detecté una expresión matemática. ¿Qué quieres hacer primero?</p>
+    <div class="tutor-quiz-box" id="tutorQuizBox" style="display: none;">
+      <input type="text" id="userGuessInput" placeholder="Tu respuesta...">
+      <button class="tutor-btn primary" onclick="verificarRespuestaUsuario()">Comprobar</button>
+    </div>
+    <div class="tutor-explanation" id="tutorExplanation" style="display: none;"></div>
+    <div class="tutor-actions">
+      <button class="tutor-btn" onclick="mostrarExplicacion()">Explicar pasos</button>
+      <button class="tutor-btn" onclick="activarPreguntaResultado()">Probar resultado</button>
+      <button class="tutor-btn accent" onclick="estamparSolucionEnPizarra()">Poner en pizarra</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script src="xiro.js"></script>
+</body>
+</html>
