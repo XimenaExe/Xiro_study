@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>XIRO — Neural Collaborative Canvas</title>
   <link rel="stylesheet" href="xiro.css">
 </head>
@@ -313,15 +313,15 @@
       <button class="tutor-btn primary" onclick="resolverDesdeTutor()">Calcular</button>
     </div>
     <div class="tutor-equation" id="tutorEquationPreview">2x + 6 = 14</div>
-    <p class="tutor-prompt" id="tutorPrompt">Detecté una expresión matemática. ¿Qué quieres hacer primero?</p>
+    <p class="tutor-prompt" id="tutorPrompt">¿Quieres resolverlo tú o que te muestre el procedimiento?</p>
     <div class="tutor-quiz-box" id="tutorQuizBox" style="display: none;">
       <input type="text" id="userGuessInput" placeholder="Tu respuesta...">
       <button class="tutor-btn primary" onclick="verificarRespuestaUsuario()">Comprobar</button>
     </div>
     <div class="tutor-explanation" id="tutorExplanation" style="display: none;"></div>
     <div class="tutor-actions">
-      <button class="tutor-btn" onclick="mostrarExplicacion()">Explicar pasos</button>
-      <button class="tutor-btn" onclick="activarPreguntaResultado()">Probar resultado</button>
+      <button class="tutor-btn" onclick="mostrarExplicacion()">📖 Mostrar procedimiento</button>
+      <button class="tutor-btn" onclick="activarPreguntaResultado()">✏️ Lo resuelvo yo</button>
       <button class="tutor-btn accent" onclick="estamparSolucionEnPizarra()">Poner en pizarra</button>
     </div>
   </div>
