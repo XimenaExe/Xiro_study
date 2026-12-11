@@ -1050,7 +1050,7 @@ async function abrirTutorMatematico(rawText, bonito, x, y) {
   ecuacionActual = analizarMatematica(rawText);
 
   try {
-    const res = await fetch('/.netlify/functions/tutor-ia', {
+    const res = await fetch('/api/math-tutor', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ecuacion: rawText })
@@ -1539,3 +1539,111 @@ window.addEventListener('drop', (e) => {
     procesarArchivoImagen(file);
   }
 });
+// === DETECCIÓN AUTOMÁTICA DE ECUACIONES ESCRITAS A MANO EN EL PIZARRON ===
+(function iniciarDetectorMatematicoMano() {
+  let trazosRecientes = [];
+  let timerAnalisis = null;
+
+  function obtenerCajaTrazo(item) {
+    if (item.tipo === 'libre' && item.puntos?.length) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const p of item.puntos) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return { minX, maxX, minY, maxY };
+    }
+    if (item.tipo === 'linea') {
+      return {
+        minX: Math.min(item.x1, item.x2),
+        maxX: Math.max(item.x1, item.x2),
+        minY: Math.min(item.y1, item.y2),
+        maxY: Math.max(item.y1, item.y2)
+      };
+    }
+    if (item.tipo === 'circulo') {
+      return {
+        minX: item.cx - item.rx,
+        maxX: item.cx + item.rx,
+        minY: item.cy - item.ry,
+        maxY: item.cy + item.ry
+      };
+    }
+    return null;
+  }
+
+  canvas.addEventListener('pointerup', () => {
+    if (modoActual !== 'draw') return;
+    const lista = obtenerPizarronActual();
+    const ultimo = lista[lista.length - 1];
+    if (!ultimo) return;
+
+    const caja = obtenerCajaTrazo(ultimo);
+    if (!caja) return;
+
+    trazosRecientes.push(caja);
+    clearTimeout(timerAnalisis);
+
+    // Espera 1.3 segundos después del último trazo para analizar toda la expresión junta
+    timerAnalisis = setTimeout(async () => {
+      if (trazosRecientes.length < 2) {
+        trazosRecientes = [];
+        return;
+      }
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const c of trazosRecientes) {
+        if (c.minX < minX) minX = c.minX;
+        if (c.maxX > maxX) maxX = c.maxX;
+        if (c.minY < minY) minY = c.minY;
+        if (c.maxY > maxY) maxY = c.maxY;
+      }
+      trazosRecientes = [];
+
+      const anchoMundo = maxX - minX;
+      const altoMundo = maxY - minY;
+      // Ignora garabatos gigantes o diminutos
+      if (anchoMundo < 35 || anchoMundo > 750 || altoMundo < 15 || altoMundo > 320) return;
+
+      // Convierte coordenadas del mundo a pantalla para recortar el canvas
+      const margen = 22;
+      const sx = Math.max(0, (minX - margen) * camara.zoom + camara.x);
+      const sy = Math.max(0, (minY - margen) * camara.zoom + camara.y);
+      const sw = Math.min(canvas.width - sx, (anchoMundo + margen * 2) * camara.zoom);
+      const sh = Math.min(canvas.height - sy, (altoMundo + margen * 2) * camara.zoom);
+      if (sw <= 10 || sh <= 10) return;
+
+      const recorte = document.createElement('canvas');
+      recorte.width = sw;
+      recorte.height = sh;
+      const rCtx = recorte.getContext('2d');
+      rCtx.fillStyle = '#060B19';
+      rCtx.fillRect(0, 0, sw, sh);
+      rCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      try {
+        const res = await fetch('/api/math-tutor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imagen: recorte.toDataURL('image/png') })
+        });
+        if (!res.ok) return;
+
+        const ia = await res.json();
+        if (ia && ia.esMatematica && ia.ecuacionDetectada && ia.resultado) {
+          coordsEcuacion = { x: minX, y: maxY };
+          ecuacionActual = { resultado: ia.resultado, pasos: ia.pasos };
+
+          document.getElementById('tutorEquationPreview').textContent = ia.ecuacionDetectada;
+          document.getElementById('tutorPrompt').textContent =
+            '✨ Detecté una ecuación en el pizarrón. ¿Quieres que te la resuelva o intentas primero?';
+          document.getElementById('tutorQuizBox').style.display = 'none';
+          document.getElementById('tutorExplanation').style.display = 'none';
+          document.getElementById('mathTutorCard').style.display = 'block';
+        }
+      } catch (e) {}
+    }, 1300);
+  });
+})();
