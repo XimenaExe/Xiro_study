@@ -1015,6 +1015,12 @@ function procesarTextoOEcuacion(rawText, x, y) {
   if (esMatematica) abrirTutorMatematico(rawText, textoBonito, x, y);
 }
 
+// Convierte un número a texto sin decimales largos (4 → "4", 2.3333 → "2.33")
+function formatearNumero(n) {
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+}
+
+// Solucionador local (sin IA): sirve de respaldo si el servidor no responde
 function analizarMatematica(expr) {
   const limpio = expr.replace(/\s+/g, '').toLowerCase();
   const matchLineal = limpio.match(/^([+-]?\d*)x([+-]\d+)?=([+-]?\d+)$/);
@@ -1023,11 +1029,25 @@ function analizarMatematica(expr) {
     const a = (aStr === '' || aStr === '+') ? 1 : (aStr === '-' ? -1 : parseFloat(aStr));
     const b = matchLineal[2] ? parseFloat(matchLineal[2]) : 0;
     const c = parseFloat(matchLineal[3]);
-    const xVal = (c - b) / a;
-    const resFormateado = Number.isInteger(xVal) ? xVal : xVal.toFixed(2);
-    const pasos = `1. Ecuación: ${expr}\n` + (b !== 0 ? `2. Despeje: ${a}x = ${c - b}\n` : '') + `3. Resultado: x = ${resFormateado}`;
-    return { resultado: `x = ${resFormateado}`, pasos };
+
+    if (a !== 0) {
+      const xVal = (c - b) / a;
+      const coef = a === 1 ? '' : (a === -1 ? '-' : a);
+      const pasos = [`1. Ecuación: ${expr}`];
+      let n = 2;
+
+      if (b !== 0) {
+        const accion = b > 0 ? 'Restamos' : 'Sumamos';
+        pasos.push(`${n++}. ${accion} ${Math.abs(b)} a ambos lados: ${coef}x = ${c} ${b > 0 ? '-' : '+'} ${Math.abs(b)} = ${formatearNumero(c - b)}`);
+      }
+      if (a !== 1) {
+        pasos.push(`${n++}. Dividimos ambos lados entre ${a}: x = ${formatearNumero(c - b)} ÷ ${a} = ${formatearNumero(xVal)}`);
+      }
+      pasos.push(`${n}. Resultado: x = ${formatearNumero(xVal)}`);
+      return { resultado: `x = ${formatearNumero(xVal)}`, pasos: pasos.join('\n') };
+    }
   }
+
   const sinIgual = limpio.replace(/=$/, '');
   if (/^[0-9+\-*/().]+$/.test(sinIgual)) {
     try {
@@ -1036,38 +1056,104 @@ function analizarMatematica(expr) {
       return { resultado: `= ${resFormateado}`, pasos: `1. Expresión: ${embellecerTextoMatematico(sinIgual)}\n2. Resultado: ${resFormateado}` };
     } catch (e) {}
   }
-  return { resultado: 'Expresión lista', pasos: `Expresión "${embellecerTextoMatematico(expr)}" formateada.` };
+
+  // No supimos resolverla localmente: lo marcamos para avisar al usuario
+  return { resultado: '', pasos: 'Todavía no sé resolver este tipo de ejercicio sin la IA.', sinResolver: true };
 }
 
-async function abrirTutorMatematico(rawText, bonito, x, y) {
-  coordsEcuacion = { x, y };
-  document.getElementById('tutorEquationPreview').textContent = bonito;
-  document.getElementById('tutorPrompt').textContent = '⏳ Analizando expresión con IA...';
-  document.getElementById('tutorQuizBox').style.display = 'none';
-  document.getElementById('tutorExplanation').style.display = 'none';
-  document.getElementById('mathTutorCard').style.display = 'block';
-
-  ecuacionActual = analizarMatematica(rawText);
-
+// --- Comunicación con el servidor de la IA (con límite de tiempo) ---
+async function pedirATutorIA(cuerpo) {
+  const controlador = new AbortController();
+  const temporizador = setTimeout(() => controlador.abort(), 20000); // 20 s máximo
   try {
     const res = await fetch('/api/math-tutor', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ecuacion: rawText })
+      body: JSON.stringify(cuerpo),
+      signal: controlador.signal
     });
-
-    if (res.ok) {
-      const iaData = await res.json();
-      if (iaData.resultado && iaData.pasos) {
-        ecuacionActual = {
-          resultado: iaData.resultado,
-          pasos: iaData.pasos
-        };
-      }
+    if (!res.ok) {
+      console.warn('El tutor respondió con error HTTP', res.status);
+      return null;
     }
-  } catch (e) {}
+    return await res.json();
+  } catch (err) {
+    console.warn('No se pudo contactar al tutor IA:', err);
+    return null;
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
 
-  document.getElementById('tutorPrompt').textContent = '¿Quieres intentarlo primero o ver la explicación?';
+// La IA a veces devuelve los pasos como lista; aquí los volvemos texto siempre
+function normalizarPasos(pasos) {
+  if (Array.isArray(pasos)) return pasos.join('\n');
+  return String(pasos);
+}
+
+// --- Botones de elección: "Lo resuelvo yo" / "Muéstrame el procedimiento" ---
+function mostrarOpcionesTutor() {
+  const prompt = document.getElementById('tutorPrompt');
+  if (!prompt) return;
+
+  let caja = document.getElementById('tutorChoiceBox');
+  if (!caja) {
+    caja = document.createElement('div');
+    caja.id = 'tutorChoiceBox';
+    caja.className = 'tutor-choice-box';
+
+    const btnYo = document.createElement('button');
+    btnYo.type = 'button';
+    btnYo.textContent = '✏️ Lo resuelvo yo';
+    btnYo.addEventListener('click', activarPreguntaResultado);
+
+    const btnProc = document.createElement('button');
+    btnProc.type = 'button';
+    btnProc.textContent = '📖 Muéstrame el procedimiento';
+    btnProc.addEventListener('click', mostrarExplicacion);
+
+    caja.append(btnYo, btnProc);
+    prompt.after(caja);
+  }
+
+  prompt.textContent = '¿Quieres resolverlo tú o que te muestre el procedimiento?';
+  caja.style.display = 'flex';
+}
+
+function ocultarOpcionesTutor() {
+  const caja = document.getElementById('tutorChoiceBox');
+  if (caja) caja.style.display = 'none';
+}
+
+let solicitudTutorId = 0; // evita que una respuesta lenta pise a una más nueva
+
+async function abrirTutorMatematico(rawText, bonito, x, y) {
+  coordsEcuacion = { x, y };
+  const miSolicitud = ++solicitudTutorId;
+
+  document.getElementById('tutorEquationPreview').textContent = bonito;
+  document.getElementById('tutorPrompt').textContent = '⏳ Analizando expresión con IA...';
+  document.getElementById('tutorQuizBox').style.display = 'none';
+  document.getElementById('tutorExplanation').style.display = 'none';
+  ocultarOpcionesTutor();
+  document.getElementById('mathTutorCard').style.display = 'block';
+
+  ecuacionActual = analizarMatematica(rawText);
+
+  const iaData = await pedirATutorIA({ ecuacion: rawText });
+  if (miSolicitud !== solicitudTutorId) return; // ya hay una solicitud más nueva
+
+  if (iaData && iaData.resultado && iaData.pasos) {
+    ecuacionActual = { resultado: String(iaData.resultado), pasos: normalizarPasos(iaData.pasos) };
+  }
+
+  if (ecuacionActual.sinResolver) {
+    document.getElementById('tutorPrompt').textContent =
+      '😕 No pude resolver esta ecuación ahora. Revisa cómo está escrita o inténtalo de nuevo.';
+    return;
+  }
+
+  mostrarOpcionesTutor();
 }
 
 function cerrarTutor() {
@@ -1085,8 +1171,17 @@ function abrirTutorManual() {
     return;
   }
 
-  // Si estaba cerrado, lo abre y enfoca el cuadro para escribir
-  abrirTutorMatematico('2x + 6 = 14', '2x + 6 = 14', canvas.width / 2 - 80, canvas.height / 2);
+  // Abre la tarjeta vacía, lista para escribir una ecuación propia
+  solicitudTutorId++;
+  ecuacionActual = null;
+  coordsEcuacion = pantallaAMundo(canvas.width / 2 - 80, canvas.height / 2);
+  document.getElementById('tutorEquationPreview').textContent = '';
+  document.getElementById('tutorPrompt').textContent = '✍️ Escribe una ecuación abajo y presiona Enter';
+  document.getElementById('tutorQuizBox').style.display = 'none';
+  document.getElementById('tutorExplanation').style.display = 'none';
+  ocultarOpcionesTutor();
+  card.style.display = 'block';
+
   const directInput = document.getElementById('tutorDirectInput');
   if (directInput) {
     directInput.value = '';
@@ -1112,17 +1207,30 @@ if (directInputEl) {
 }
 
 function mostrarExplicacion() {
-  if (!ecuacionActual) return;
+  const prompt = document.getElementById('tutorPrompt');
   const box = document.getElementById('tutorExplanation');
+  if (!box) return;
+
+  if (!ecuacionActual) {
+    if (prompt) prompt.textContent = '✍️ Primero escribe una ecuación para poder explicártela.';
+    return;
+  }
+
+  ocultarOpcionesTutor();
+  document.getElementById('tutorQuizBox').style.display = 'none';
+  if (prompt) prompt.textContent = '📖 Este es el procedimiento:';
   box.textContent = ecuacionActual.pasos;
   box.style.display = 'block';
 }
 
 function activarPreguntaResultado() {
+  ocultarOpcionesTutor();
+  document.getElementById('tutorExplanation').style.display = 'none';
   document.getElementById('tutorPrompt').textContent = '🤔 ¿Cuál crees que es el resultado?';
   document.getElementById('tutorQuizBox').style.display = 'flex';
-  document.getElementById('userGuessInput').value = '';
-  document.getElementById('userGuessInput').focus();
+  const campo = document.getElementById('userGuessInput');
+  campo.value = '';
+  campo.focus();
 }
 
 function verificarRespuestaUsuario() {
@@ -1543,6 +1651,7 @@ window.addEventListener('drop', (e) => {
 (function iniciarDetectorMatematicoMano() {
   let trazosRecientes = [];
   let timerAnalisis = null;
+  let ultimoProcesado = null; // el último trazo que ya contamos
 
   function obtenerCajaTrazo(item) {
     if (item.tipo === 'libre' && item.puntos?.length) {
@@ -1574,76 +1683,117 @@ window.addEventListener('drop', (e) => {
     return null;
   }
 
+  async function analizarExpresionDibujada() {
+    if (trazosRecientes.length < 2) {
+      trazosRecientes = [];
+      return;
+    }
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const c of trazosRecientes) {
+      if (c.minX < minX) minX = c.minX;
+      if (c.maxX > maxX) maxX = c.maxX;
+      if (c.minY < minY) minY = c.minY;
+      if (c.maxY > maxY) maxY = c.maxY;
+    }
+    trazosRecientes = [];
+
+    const anchoMundo = maxX - minX;
+    const altoMundo = maxY - minY;
+    // Ignora garabatos gigantes o diminutos
+    if (anchoMundo < 35 || anchoMundo > 750 || altoMundo < 15 || altoMundo > 320) return;
+
+    // Convierte coordenadas del mundo a pantalla para recortar el canvas
+    const margen = 22;
+    const sx = Math.max(0, (minX - margen) * camara.zoom + camara.x);
+    const sy = Math.max(0, (minY - margen) * camara.zoom + camara.y);
+    const sw = Math.min(canvas.width - sx, (anchoMundo + margen * 2) * camara.zoom);
+    const sh = Math.min(canvas.height - sy, (altoMundo + margen * 2) * camara.zoom);
+    if (sw <= 10 || sh <= 10) return;
+
+    const recorte = document.createElement('canvas');
+    recorte.width = sw;
+    recorte.height = sh;
+    const rCtx = recorte.getContext('2d');
+    rCtx.fillStyle = '#060B19';
+    rCtx.fillRect(0, 0, sw, sh);
+    rCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    const ia = await pedirATutorIA({ imagen: recorte.toDataURL('image/png') });
+    if (!ia || !ia.esMatematica || !ia.ecuacionDetectada || !ia.resultado) return;
+
+    solicitudTutorId++; // cancela cualquier análisis anterior pendiente
+    coordsEcuacion = { x: minX, y: maxY };
+    ecuacionActual = {
+      resultado: String(ia.resultado),
+      pasos: ia.pasos ? normalizarPasos(ia.pasos) : 'La IA no devolvió el procedimiento.'
+    };
+
+    document.getElementById('tutorEquationPreview').textContent = ia.ecuacionDetectada;
+    document.getElementById('tutorQuizBox').style.display = 'none';
+    document.getElementById('tutorExplanation').style.display = 'none';
+    document.getElementById('mathTutorCard').style.display = 'block';
+    mostrarOpcionesTutor();
+  }
+
   canvas.addEventListener('pointerup', () => {
     if (modoActual !== 'draw') return;
     const lista = obtenerPizarronActual();
     const ultimo = lista[lista.length - 1];
-    if (!ultimo) return;
+    // Si es el mismo trazo de antes (p. ej. al soltar un pellizco), no lo contamos otra vez
+    if (!ultimo || ultimo === ultimoProcesado) return;
 
     const caja = obtenerCajaTrazo(ultimo);
     if (!caja) return;
 
+    ultimoProcesado = ultimo;
     trazosRecientes.push(caja);
     clearTimeout(timerAnalisis);
 
     // Espera 1.3 segundos después del último trazo para analizar toda la expresión junta
-    timerAnalisis = setTimeout(async () => {
-      if (trazosRecientes.length < 2) {
-        trazosRecientes = [];
-        return;
-      }
-
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      for (const c of trazosRecientes) {
-        if (c.minX < minX) minX = c.minX;
-        if (c.maxX > maxX) maxX = c.maxX;
-        if (c.minY < minY) minY = c.minY;
-        if (c.maxY > maxY) maxY = c.maxY;
-      }
-      trazosRecientes = [];
-
-      const anchoMundo = maxX - minX;
-      const altoMundo = maxY - minY;
-      // Ignora garabatos gigantes o diminutos
-      if (anchoMundo < 35 || anchoMundo > 750 || altoMundo < 15 || altoMundo > 320) return;
-
-      // Convierte coordenadas del mundo a pantalla para recortar el canvas
-      const margen = 22;
-      const sx = Math.max(0, (minX - margen) * camara.zoom + camara.x);
-      const sy = Math.max(0, (minY - margen) * camara.zoom + camara.y);
-      const sw = Math.min(canvas.width - sx, (anchoMundo + margen * 2) * camara.zoom);
-      const sh = Math.min(canvas.height - sy, (altoMundo + margen * 2) * camara.zoom);
-      if (sw <= 10 || sh <= 10) return;
-
-      const recorte = document.createElement('canvas');
-      recorte.width = sw;
-      recorte.height = sh;
-      const rCtx = recorte.getContext('2d');
-      rCtx.fillStyle = '#060B19';
-      rCtx.fillRect(0, 0, sw, sh);
-      rCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-
-      try {
-        const res = await fetch('/api/math-tutor', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ imagen: recorte.toDataURL('image/png') })
-        });
-        if (!res.ok) return;
-
-        const ia = await res.json();
-        if (ia && ia.esMatematica && ia.ecuacionDetectada && ia.resultado) {
-          coordsEcuacion = { x: minX, y: maxY };
-          ecuacionActual = { resultado: ia.resultado, pasos: ia.pasos };
-
-          document.getElementById('tutorEquationPreview').textContent = ia.ecuacionDetectada;
-          document.getElementById('tutorPrompt').textContent =
-            '✨ Detecté una ecuación en el pizarrón. ¿Quieres que te la resuelva o intentas primero?';
-          document.getElementById('tutorQuizBox').style.display = 'none';
-          document.getElementById('tutorExplanation').style.display = 'none';
-          document.getElementById('mathTutorCard').style.display = 'block';
-        }
-      } catch (e) {}
-    }, 1300);
+    timerAnalisis = setTimeout(analizarExpresionDibujada, 1300);
   });
+})();
+
+// === AJUSTES PARA CELULARES Y TABLETS ===
+(function prepararParaCelular() {
+  // 1. Sin esta etiqueta, el celular muestra la página "de escritorio" encogida
+  if (!document.querySelector('meta[name="viewport"]')) {
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+    document.head.appendChild(meta);
+  }
+
+  // 2. Estilos: el navegador no debe hacer scroll/zoom al dibujar, y la tarjeta del tutor se acomoda abajo
+  const estilo = document.createElement('style');
+  estilo.textContent = `
+    html, body { overscroll-behavior: none; }
+    #pizarra {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .tutor-choice-box {
+      display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0;
+    }
+    .tutor-choice-box button {
+      flex: 1 1 140px; min-height: 44px; padding: 10px 12px;
+      border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.5);
+      background: rgba(56, 189, 248, 0.15); color: #E0F2FE;
+      font: inherit; font-size: 14px; cursor: pointer;
+    }
+    .tutor-choice-box button:active { background: rgba(56, 189, 248, 0.35); }
+    @media (max-width: 640px) {
+      #mathTutorCard {
+        left: 8px !important; right: 8px !important;
+        top: auto !important; bottom: 8px !important;
+        width: auto !important; max-width: none !important;
+        max-height: 60vh; overflow-y: auto; transform: none !important;
+      }
+      #floatingInputBox { max-width: calc(100vw - 16px); }
+    }
+  `;
+  document.head.appendChild(estilo);
 })();
