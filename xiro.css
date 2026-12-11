@@ -1149,3 +1149,133 @@ body {
   background: rgba(244, 63, 94, 0.16) !important;
   color: #FB7185 !important;
 }
+/* === RESPONSIVO TELÉFONO / TABLET === */
+@media (max-width: 768px) {
+  .lobby-card {
+    width: 92vw;
+    max-width: 380px;
+    padding: 20px;
+  }
+
+  /* Barra superior en 2 filas compactas */
+  .topbar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    height: auto;
+    padding: 8px 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .brand-box {
+    padding: 4px 10px;
+    order: 1;
+  }
+
+  .participantes {
+    padding: 4px 8px;
+    gap: 6px;
+    order: 2;
+    margin-left: auto;
+  }
+
+  .invite-btn span,
+  .preset-chip span {
+    display: none; /* Muestra solo el ícono para ahorrar espacio */
+  }
+
+  .xiro-command-bar {
+    order: 3;
+    width: 100%;
+    max-width: 100%;
+    padding: 4px 8px;
+  }
+
+  .xiro-command-bar input {
+    font-size: 12px;
+    min-width: 0;
+  }
+
+  /* Barra izquierda pasa a fila horizontal sobre el dock inferior */
+  .left-dock {
+    top: auto !important;
+    bottom: 62px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    flex-direction: row !important;
+    max-width: 94vw;
+    padding: 5px 8px !important;
+    gap: 4px !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .left-dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .left-dock .h-sep {
+    width: 1px !important;
+    height: 20px !important;
+    margin: 0 2px !important;
+  }
+
+  .tool-tip {
+    display: none !important;
+  }
+
+  /* Popover de colores centrado arriba de las barras */
+  .style-popover {
+    left: 50% !important;
+    top: auto !important;
+    bottom: 116px !important;
+    transform: translateX(-50%) scale(0.95) !important;
+  }
+
+  .style-popover.abierto {
+    transform: translateX(-50%) scale(1) !important;
+  }
+
+  /* Barra inferior compacta sin recortar el menú Archivo */
+  .bottom-dock {
+    bottom: 10px !important;
+    max-width: 96vw;
+    padding: 4px 6px !important;
+    gap: 2px !important;
+  }
+
+  .bottom-dock .dock-text-btn {
+    padding: 0 6px !important;
+    font-size: 11.5px !important;
+  }
+
+  .file-menu-popover {
+    right: -10px;
+    bottom: 44px;
+    width: 225px;
+  }
+
+  /* Tarjeta del Tutor IA y ventana 3D adaptadas al ancho del celular */
+  .math-tutor-card {
+    width: 92vw !important;
+    left: 4vw !important;
+    right: 4vw !important;
+    top: auto !important;
+    bottom: 116px !important;
+    max-height: 55vh;
+    overflow-y: auto;
+  }
+
+  .pip-window {
+    width: 92vw !important;
+    height: 220px !important;
+    left: 4vw !important;
+    right: 4vw !important;
+    top: 108px !important;
+  }
+
+  .empty-canvas-hint {
+    width: 85vw;
+  }
+}
