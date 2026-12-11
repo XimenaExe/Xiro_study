@@ -1279,3 +1279,33 @@ body {
     width: 85vw;
   }
 }
+
+/* === AJUSTES EXTRA PARA CELULAR (tutor y escritura) === */
+/* Evita el zoom accidental al tocar dos veces un botón */
+button { touch-action: manipulation; }
+
+@media (max-width: 768px) {
+  /* iOS hace zoom automático al enfocar cajas con letra menor a 16px */
+  .tutor-quiz-box input,
+  .xiro-command-bar input,
+  .lobby-field input {
+    font-size: 16px !important;
+  }
+
+  /* Botones del tutor más grandes para el dedo */
+  .tutor-btn {
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+
+  .close-tutor {
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 16px;
+  }
+
+  .tutor-explanation {
+    font-size: 13.5px;
+  }
+}
