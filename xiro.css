@@ -8,10 +8,6 @@ body {
   overflow: hidden;
   touch-action: none;
   background-color: #060B19;
-  background-image: 
-    radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.1) 0%, rgba(15, 23, 42, 0.4) 55%, #030712 100%),
-    radial-gradient(rgba(148, 163, 184, 0.16) 1.2px, transparent 1.2px);
-  background-size: 100% 100%, 28px 28px;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   color: #F8FAFC;
 }
@@ -43,6 +39,26 @@ body {
   padding: 28px;
   box-shadow: 0 25px 70px rgba(0, 0, 0, 0.65);
   text-align: left;
+  position: relative;
+  overflow: hidden;
+}
+
+.lobby-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(56, 189, 248, 0.16),
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lobby-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 .lobby-header {
@@ -222,25 +238,8 @@ body {
   font-weight: 600;
   color: #F8FAFC;
 }
+
 /* --- HUD SUPERIOR --- */
-body.docked-left .topbar,
-body.docked-left .pages-dock { left: 84px; }
-body.docked-right .topbar,
-body.docked-right .pages-dock { right: 84px; }
-
-.topbar {
-  position: fixed;
-  top: 12px;
-  left: 20px;
-  right: 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  pointer-events: none;
-  z-index: 40;
-}
-
 .brand-box {
   display: flex;
   align-items: center;
@@ -269,40 +268,8 @@ body.docked-right .pages-dock { right: 84px; }
 
 .logo { font-size: 15px; font-weight: 800; letter-spacing: 1.5px; }
 .logo span { font-size: 9px; font-weight: 800; color: #4ADE80; background: rgba(74, 222, 128, 0.15); padding: 2px 6px; border-radius: 6px; margin-left: 4px; }
-.room-code-pill { font-size: 10px; font-weight: 700; color: #7DD3FC; cursor: pointer; }
-.room-code-pill:hover { color: #38BDF8; text-decoration: underline; }
-
-.xiro-command-bar {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(15, 23, 42, 0.92);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  padding: 6px 12px;
-  border-radius: 50px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
-}
-.cmd-icon { color: #38BDF8; font-size: 13px; }
-.xiro-command-bar input { background: transparent; border: none; color: #F8FAFC; font-size: 12px; width: 230px; outline: none; user-select: text; }
-.cmd-run-btn { background: #38BDF8; border: none; color: #030712; font-weight: 700; font-size: 11px; padding: 5px 11px; border-radius: 20px; cursor: pointer; }
-.preset-chip { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #E2E8F0; font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 20px; cursor: pointer; }
-.preset-chip:hover { background: rgba(56, 189, 248, 0.22); border-color: #38BDF8; }
 
 /* --- MICRÓFONO Y PARTICIPANTES --- */
-.participantes {
-  display: flex;
-  gap: 10px;
-  pointer-events: auto;
-  align-items: center;
-  background: rgba(15, 23, 42, 0.88);
-  backdrop-filter: blur(12px);
-  padding: 6px 12px;
-  border-radius: 50px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
 .mic-btn {
   display: flex;
   align-items: center;
@@ -335,9 +302,6 @@ body.docked-right .pages-dock { right: 84px; }
   border-radius: 2px;
   transition: height 0.08s ease;
 }
-
-.estado-voz { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #38BDF8; font-weight: 700; }
-.pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; box-shadow: 0 0 10px #4ADE80; }
 
 .avatar {
   width: 32px;
@@ -393,21 +357,13 @@ body.docked-right .pages-dock { right: 84px; }
 /* Lienzo principal */
 canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; touch-action: none; z-index: 10; }
 
-/* Dock páginas, input y tutor */
-.pages-dock { position: fixed; bottom: 16px; left: 20px; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.14); padding: 7px 12px; border-radius: 50px; display: flex; align-items: center; gap: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); z-index: 35; }
-.page-indicator { font-size: 11.5px; font-weight: 700; color: #E2E8F0; padding: 0 4px; }
-.page-btn { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); color: #CBD5E1; padding: 5px 9px; border-radius: 16px; font-size: 11px; font-weight: 600; cursor: pointer; }
-.page-btn.add-page { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.5); color: #38BDF8; }
-.page-btn.save-btn { background: rgba(74, 222, 128, 0.16); border-color: rgba(74, 222, 128, 0.45); color: #4ADE80; }
-.page-btn.png-btn { background: rgba(192, 132, 252, 0.16); border-color: rgba(192, 132, 252, 0.45); color: #D8B4FE; }
-
 .floating-input-box { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 4px; }
 .floating-input-box input { background: rgba(15, 23, 42, 0.95); border: 1.5px solid #38BDF8; box-shadow: 0 0 20px rgba(56, 189, 248, 0.4); color: #F8FAFC; font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 22px; padding: 8px 14px; border-radius: 12px; outline: none; min-width: 280px; user-select: text; }
 .input-hint { font-size: 11px; color: #94A3B8; padding-left: 6px; }
 
-.math-tutor-card { position: fixed; top: 76px; left: 24px; width: 320px; background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(16px); border: 1px solid rgba(192, 132, 252, 0.45); border-radius: 18px; padding: 15px; box-shadow: 0 15px 40px rgba(0, 0, 0, 0.65); z-index: 35; }
+.math-tutor-card { position: fixed; bottom: 76px; right: 16px; width: 310px; background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(16px); border: 1px solid rgba(192, 132, 252, 0.45); border-radius: 18px; padding: 15px; box-shadow: 0 15px 40px rgba(0, 0, 0, 0.65); z-index: 90 !important; pointer-events: auto !important; }
 .tutor-header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; color: #C084FC; margin-bottom: 8px; }
-.close-tutor { background: none; border: none; color: #94A3B8; cursor: pointer; font-size: 15px; }
+.close-tutor { position: relative; z-index: 95; background: none; border: none; color: #94A3B8; cursor: pointer; font-size: 15px; padding: 4px 8px; }
 .tutor-equation { font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 21px; text-align: center; padding: 8px; background: rgba(2, 6, 23, 0.6); border-radius: 10px; color: #38BDF8; margin-bottom: 8px; }
 .tutor-prompt { font-size: 12.5px; color: #CBD5E1; margin: 0 0 10px 0; }
 .tutor-quiz-box { display: flex; gap: 6px; margin-bottom: 10px; }
@@ -418,32 +374,6 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
 .tutor-btn.primary { background: #38BDF8; color: #030712; border-color: #38BDF8; }
 .tutor-btn.accent { background: rgba(74, 222, 128, 0.18); border-color: #4ADE80; color: #4ADE80; }
 
-/* Toolbar acoplable */
-.toolbar { position: fixed; background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.18); padding: 7px 13px; border-radius: 24px; display: flex; align-items: center; gap: 8px; box-shadow: 0 12px 35px rgba(0, 0, 0, 0.7); z-index: 40; }
-.toolbar.dock-bottom { bottom: 16px; right: 20px; flex-direction: row; }
-.toolbar.dock-top { top: 70px; left: 50%; transform: translateX(-50%); flex-direction: row; }
-.toolbar.dock-left { left: 14px; top: 50%; transform: translateY(-50%); flex-direction: column; padding: 10px 7px; max-height: 88vh; }
-.toolbar.dock-right { right: 14px; top: 50%; transform: translateY(-50%); flex-direction: column; padding: 10px 7px; max-height: 88vh; }
-.toolbar.floating-free { flex-direction: row; border-color: rgba(56, 189, 248, 0.6); }
-
-.toolbar.vertical { gap: 5px; }
-.toolbar.vertical .tool-group { flex-direction: column; gap: 4px; }
-.toolbar.vertical .colors-group { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
-.toolbar.vertical .divider { width: 24px; height: 1px; margin: 2px 0; }
-.toolbar.vertical .btn-label { display: none; }
-.toolbar.vertical .mode-btn, .toolbar.vertical .accion-btn, .toolbar.vertical .size-btn { width: 30px; height: 30px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 12px; }
-
-.tool-group { display: flex; align-items: center; gap: 5px; }
-.divider { width: 1px; height: 20px; background: rgba(255, 255, 255, 0.14); }
-.drag-handle { cursor: grab; color: #38BDF8; font-size: 16px; padding: 2px 3px; font-weight: bold; }
-.dock-cycle-btn { background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); color: #38BDF8; border-radius: 10px; padding: 4px 7px; font-size: 12px; cursor: pointer; }
-.mode-btn, .accion-btn, .size-btn { background: rgba(255, 255, 255, 0.06); color: #CBD5E1; border: 1px solid rgba(255, 255, 255, 0.12); padding: 5px 9px; border-radius: 16px; cursor: pointer; font-weight: 600; font-size: 11px; transition: all 0.2s; }
-.size-btn { padding: 4px 7px; font-size: 10.5px; }
-.mode-btn.activo, .size-btn.activo { background: rgba(192, 132, 252, 0.22); border-color: #C084FC; color: #E9D5FF; box-shadow: 0 0 10px rgba(192, 132, 252, 0.35); }
-.accion-btn.magic-on { background: rgba(56, 189, 248, 0.2); border-color: #38BDF8; color: #38BDF8; }
-.accion-btn.danger:hover { background: rgba(248, 113, 113, 0.25); border-color: #F87171; color: #FCA5A5; }
-.color-btn { width: 17px; height: 17px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-.color-btn:hover, .color-btn.activo { transform: scale(1.22); border-color: white; }
 /* === PANTALLA DE INTRO NEÓN === */
 #intro {
   position: fixed;
@@ -493,7 +423,7 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
   font-size: 28px;
   font-weight: 800;
   letter-spacing: 14px;
-  padding-left: 14px; /* compensa el letter-spacing para centrar */
+  padding-left: 14px;
   color: #ffffff;
   opacity: 0;
   text-shadow: 0 0 15px rgba(255, 255, 255, 0.4);
@@ -520,29 +450,6 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
   }
 }
 
-/* === BRILLO QUE SIGUE AL MOUSE EN LA TARJETA DE ENTRADA === */
-.lobby-card {
-  position: relative;
-  overflow: hidden;
-}
-
-.lobby-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    320px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(56, 189, 248, 0.16),
-    transparent 70%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-
-.lobby-card > * {
-  position: relative;
-  z-index: 1;
-}
 /* === ESTÉTICA STUDIO PRO (FIGMA / MIRO) === */
 :root {
   --bg-canvas: #060B19;
@@ -609,6 +516,7 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
   color: var(--text-main);
   font-size: 13px;
   width: 100%;
+  user-select: text;
 }
 
 .cmd-run-btn, .preset-chip {
@@ -647,7 +555,7 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
   width: 22px;
   height: 1px;
   background: var(--border-subtle);
-  margin: 2px 0;
+  margin: 2px 5px;
 }
 
 /* Avatares y Botón Invitar */
@@ -679,25 +587,25 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
 .left-dock {
   position: fixed;
   left: 14px;
-  top: 50%;
+  top: 52%;
   transform: translateY(-50%);
   background: var(--surface);
   backdrop-filter: blur(16px);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
-  padding: 8px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
   z-index: 45;
 }
 
 .tool-btn {
   position: relative;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
@@ -713,10 +621,16 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
   color: var(--text-main);
 }
 
-.tool-btn.activo, .tool-btn.magic-on {
+.tool-btn.activo {
   background: var(--accent-soft);
   color: var(--accent);
   border-color: rgba(56, 189, 248, 0.3);
+}
+
+.tool-btn.magic-on {
+  background: transparent;
+  color: #C084FC;
+  border-color: rgba(192, 132, 252, 0.28);
 }
 
 .tool-tip {
@@ -827,18 +741,18 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
   backdrop-filter: blur(16px);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
-  padding: 6px 10px;
+  padding: 5px 8px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   z-index: 45;
 }
 
 .dock-icon-btn, .dock-text-btn {
   background: transparent;
   border: none;
-  color: var(--text-muted);
-  height: 32px;
+  color: #CBD5E1;
+  height: 30px;
   padding: 0 8px;
   border-radius: 8px;
   display: inline-flex;
@@ -847,15 +761,18 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .dock-icon-btn:hover, .dock-text-btn:hover {
-  background: var(--surface-hover);
-  color: var(--text-main);
+  background: rgba(148, 163, 184, 0.14);
+  color: #F8FAFC;
 }
 
-.dock-icon-btn.danger:hover { color: #F87171; }
+.dock-icon-btn.danger:hover {
+  background: rgba(244, 63, 94, 0.16);
+  color: #FB7185;
+}
 
 .page-indicator {
   font-size: 12px;
@@ -890,42 +807,18 @@ canvas { position: fixed; top: 0; left: 0; display: block; cursor: crosshair; to
 }
 
 .empty-canvas-hint.oculto { opacity: 0; }
-/* Evita que se marque texto en azul al dibujar o picar rápido */
+
 body, .topbar, .left-dock, .bottom-dock, .style-popover {
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* Auto-Shape con acento morado sutil para que no se confunda con la herramienta activa */
-.tool-btn.magic-on {
-  background: transparent;
-  color: #C084FC;
-  border-color: rgba(192, 132, 252, 0.28);
-}
-
-/* Tutor compacto y siempre por encima para que la X responda al instante */
-.math-tutor-card {
-  z-index: 90 !important;
-  pointer-events: auto !important;
-  width: 310px;
-  bottom: 76px;
-  right: 16px;
-}
-
-.close-tutor {
-  position: relative;
-  z-index: 95;
-  cursor: pointer;
-  padding: 4px 8px;
-}
-/* Menú desplegable de Archivo en la barra inferior */
-/* Botones de la barra inferior alineados y limpios */
 .bottom-dock .dock-text-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
   white-space: nowrap;
   font-size: 12.5px;
@@ -1053,18 +946,22 @@ body.arrastrando-archivo::after {
   z-index: 200;
   pointer-events: none;
 }
-/* Capa dedicada al Puntero Láser (60fps sin redibujar toda la pizarra) */
+
+/* Capa dedicada al Puntero Láser y Cursores en Vivo (por encima de PiP 3D) */
 #laserCanvas {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 20;
+  z-index: 30;
 }
-/* Evita que el navegador robe el pellizco de 2 dedos */
+
 #pizarra {
   touch-action: none;
+  background-image: radial-gradient(circle, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0;
 }
 
 .zoom-controls {
@@ -1078,77 +975,7 @@ body.arrastrando-archivo::after {
   justify-content: center;
   font-variant-numeric: tabular-nums;
 }
-/* === FIX FONDO LIMPIO + BARRAS COMPACTAS === */
 
-/* 1. Fondo oscuro limpio sin cuadritos repetidos */
-body {
-  background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 55%), #060B19 !important;
-  background-size: 100% 100% !important;
-  background-position: 0 0 !important;
-  background-repeat: no-repeat !important;
-}
-
-#pizarra {
-  touch-action: none;
-  background-image: radial-gradient(circle, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
-  background-size: 28px 28px;
-  background-position: 0 0;
-}
-
-/* 2. Barra izquierda compacta (ya no se amontona ni pega abajo) */
-.left-dock {
-  top: 52% !important;
-  padding: 6px !important;
-  gap: 3px !important;
-  border-radius: 14px !important;
-}
-
-.left-dock .tool-btn {
-  width: 34px !important;
-  height: 34px !important;
-  border-radius: 9px !important;
-}
-
-.left-dock .tool-btn .svg-icon {
-  width: 17px !important;
-  height: 17px !important;
-}
-
-.left-dock .h-sep {
-  margin: 2px 5px !important;
-}
-
-.left-dock .active-color-dot {
-  width: 16px !important;
-  height: 16px !important;
-}
-
-/* 3. Barra inferior minimalista sin cajitas pesadas */
-.bottom-dock {
-  padding: 5px 8px !important;
-  gap: 4px !important;
-}
-
-.bottom-dock .dock-icon-btn,
-.bottom-dock .dock-text-btn {
-  background: transparent !important;
-  border: none !important;
-  height: 30px !important;
-  border-radius: 8px !important;
-  color: #CBD5E1 !important;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.bottom-dock .dock-icon-btn:hover,
-.bottom-dock .dock-text-btn:hover {
-  background: rgba(148, 163, 184, 0.14) !important;
-  color: #F8FAFC !important;
-}
-
-.bottom-dock .dock-icon-btn.danger:hover {
-  background: rgba(244, 63, 94, 0.16) !important;
-  color: #FB7185 !important;
-}
 /* === RESPONSIVO TELÉFONO / TABLET === */
 @media (max-width: 768px) {
   .lobby-card {
@@ -1182,7 +1009,7 @@ body {
 
   .invite-btn span,
   .preset-chip span {
-    display: none; /* Muestra solo el ícono para ahorrar espacio */
+    display: none;
   }
 
   .xiro-command-bar {
@@ -1277,35 +1104,5 @@ body {
 
   .empty-canvas-hint {
     width: 85vw;
-  }
-}
-
-/* === AJUSTES EXTRA PARA CELULAR (tutor y escritura) === */
-/* Evita el zoom accidental al tocar dos veces un botón */
-button { touch-action: manipulation; }
-
-@media (max-width: 768px) {
-  /* iOS hace zoom automático al enfocar cajas con letra menor a 16px */
-  .tutor-quiz-box input,
-  .xiro-command-bar input,
-  .lobby-field input {
-    font-size: 16px !important;
-  }
-
-  /* Botones del tutor más grandes para el dedo */
-  .tutor-btn {
-    min-height: 40px;
-    padding: 8px 12px;
-    font-size: 12.5px;
-  }
-
-  .close-tutor {
-    min-width: 40px;
-    min-height: 40px;
-    font-size: 16px;
-  }
-
-  .tutor-explanation {
-    font-size: 13.5px;
   }
 }
