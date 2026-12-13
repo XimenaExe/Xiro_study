@@ -1797,3 +1797,175 @@ window.addEventListener('drop', (e) => {
   `;
   document.head.appendChild(estilo);
 })();
+// === CURSORES EN VIVO, SEGUIMIENTO Y LIMPIEZA AL SALIR ===
+(function iniciarPresenciaEnVivo() {
+  const cursoresRemotos = {}; // { peerId: { x, y, nombre, color, dibujando, t } }
+  let ultimoEnvioCursor = 0;
+
+  // 1. Avisar al cerrar o recargar la pestaña para desaparecer al instante
+  window.addEventListener('beforeunload', () => {
+    enviarATodos({ tipo: 'salir' });
+  });
+
+  // 2. Función limpia para expulsar a un compañero desconectado
+  function limpiarCompaneroDesconectado(remoteId) {
+    if (!conexionesSala[remoteId] && !cursoresRemotos[remoteId]) return;
+    const nombreSalio = conexionesSala[remoteId]?.nombre || 'Un compañero';
+    delete conexionesSala[remoteId];
+    delete llamadasVoz[remoteId];
+    delete cursoresRemotos[remoteId];
+
+    const audioEl = document.getElementById('audio_' + remoteId);
+    if (audioEl) audioEl.remove();
+
+    actualizarAvataresRemotos();
+    mostrarToastBienvenida(`🔴 ${nombreSalio} salió de la sala`);
+  }
+
+  // 3. Extender conexiones para escuchar cursores, salidas y caídas de red WebRTC
+  const _registrarOriginal = registrarConexionPeer;
+  registrarConexionPeer = function (conn, soyHostDeEsteEnlace) {
+    _registrarOriginal(conn, soyHostDeEsteEnlace);
+    const remoteId = conn.peer;
+
+    conn.on('data', (msg) => {
+      if (!msg || !msg.tipo) return;
+
+      if (msg.tipo === 'cursor') {
+        const info = conexionesSala[remoteId] || { nombre: 'Compañero', color: '#C084FC' };
+        cursoresRemotos[remoteId] = {
+          x: msg.x,
+          y: msg.y,
+          dibujando: !!msg.dibujando,
+          nombre: info.nombre,
+          color: info.color,
+          t: performance.now()
+        };
+      } else if (msg.tipo === 'salir') {
+        limpiarCompaneroDesconectado(remoteId);
+      }
+    });
+
+    // Detecta si cerró el navegador en celular/PC sin esperar timeout largo
+    const revisarEstadoWebRTC = setInterval(() => {
+      if (!conexionesSala[remoteId]) {
+        clearInterval(revisarEstadoWebRTC);
+        return;
+      }
+      const estadoIce = conn.peerConnection?.iceConnectionState;
+      if (!conn.open || estadoIce === 'disconnected' || estadoIce === 'failed' || estadoIce === 'closed') {
+        clearInterval(revisarEstadoWebRTC);
+        limpiarCompaneroDesconectado(remoteId);
+      }
+    }, 2000);
+  };
+
+  // 4. Permitir tocar el avatar de un compañero arriba para saltar a donde está dibujando
+  const _actualizarAvataresOriginal = actualizarAvataresRemotos;
+  actualizarAvataresRemotos = function () {
+    _actualizarAvataresOriginal();
+    const container = document.getElementById('remoteAvatarsContainer');
+    if (!container) return;
+
+    const ids = Object.keys(conexionesSala);
+    const botones = container.querySelectorAll('.peer-avatar');
+    botones.forEach((btn, idx) => {
+      const peerId = ids[idx];
+      if (!peerId) return;
+      btn.style.cursor = 'pointer';
+      btn.title = `${conexionesSala[peerId].nombre} (Clic para ver dónde dibuja)`;
+      btn.onclick = () => {
+        const c = cursoresRemotos[peerId];
+        if (!c) {
+          mostrarToastBienvenida(`${conexionesSala[peerId].nombre} aún no mueve el cursor`);
+          return;
+        }
+        camara.x = canvas.width / 2 - c.x * camara.zoom;
+        camara.y = canvas.height / 2 - c.y * camara.zoom;
+        actualizarVistaCamara();
+        mostrarToastBienvenida(`👀 Viendo a ${c.nombre}`);
+      };
+    });
+  };
+
+  // 5. Transmitir tu posición en coordenadas del pizarrón (y si estás dibujando)
+  window.addEventListener('pointermove', (e) => {
+    if (Object.keys(conexionesSala).length === 0) return;
+    const ahora = performance.now();
+    if (ahora - ultimoEnvioCursor < 35) return;
+    ultimoEnvioCursor = ahora;
+
+    const mundo = pantallaAMundo(e.clientX, e.clientY);
+    enviarATodos({
+      tipo: 'cursor',
+      x: Math.round(mundo.x),
+      y: Math.round(mundo.y),
+      dibujando: dibujando
+    });
+  });
+
+  // 6. Dibujar los cursores y etiquetas de tus compañeros en tiempo real
+  const lCanvas = document.getElementById('laserCanvas');
+  if (!lCanvas) return;
+  const lCtx = lCanvas.getContext('2d');
+
+  function renderizarCursoresRemotos() {
+    requestAnimationFrame(renderizarCursoresRemotos);
+    const ahora = performance.now();
+
+    for (const id in cursoresRemotos) {
+      const c = cursoresRemotos[id];
+      // Oculta el cursor si lleva más de 12 segundos inactivo
+      if (ahora - c.t > 12000) continue;
+
+      const sx = c.x * camara.zoom + camara.x;
+      const sy = c.y * camara.zoom + camara.y;
+
+      lCtx.save();
+
+      // Aro pulsante si está dibujando en ese momento
+      if (c.dibujando) {
+        const pulso = 8 + Math.sin(ahora / 110) * 4;
+        lCtx.beginPath();
+        lCtx.arc(sx, sy, pulso, 0, Math.PI * 2);
+        lCtx.strokeStyle = c.color;
+        lCtx.lineWidth = 2;
+        lCtx.globalAlpha = 0.75;
+        lCtx.stroke();
+        lCtx.globalAlpha = 1;
+      }
+
+      // Flechita del puntero
+      lCtx.beginPath();
+      lCtx.moveTo(sx, sy);
+      lCtx.lineTo(sx + 4, sy + 15);
+      lCtx.lineTo(sx + 8, sy + 10);
+      lCtx.lineTo(sx + 14, sy + 9);
+      lCtx.closePath();
+      lCtx.fillStyle = c.color;
+      lCtx.shadowColor = c.color;
+      lCtx.shadowBlur = 10;
+      lCtx.fill();
+
+      // Etiqueta con el nombre (y lapicito si está trazando)
+      const texto = c.dibujando ? `✏️ ${c.nombre}` : c.nombre;
+      lCtx.font = 'bold 11px "Segoe UI", sans-serif';
+      const anchoTexto = lCtx.measureText(texto).width + 14;
+
+      lCtx.shadowBlur = 0;
+      lCtx.fillStyle = 'rgba(6, 11, 25, 0.9)';
+      lCtx.strokeStyle = c.color;
+      lCtx.lineWidth = 1.2;
+      lCtx.beginPath();
+      lCtx.roundRect(sx + 12, sy + 12, anchoTexto, 20, 6);
+      lCtx.fill();
+      lCtx.stroke();
+
+      lCtx.fillStyle = '#F8FAFC';
+      lCtx.fillText(texto, sx + 19, sy + 25);
+
+      lCtx.restore();
+    }
+  }
+  renderizarCursoresRemotos();
+})();
